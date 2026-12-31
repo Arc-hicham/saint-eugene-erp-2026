@@ -901,31 +901,59 @@ def compute_dashboard_payload(db: dict) -> dict:
     salaires_tot = sum(float(x["salaire_brut"]) for x in db["SE Fiche de Paie Mensuelle"])
     resultat_cumul = round(ca_total - achats_tot - charges_tot - salaires_tot, 2)
 
-    # Alertes Contrôle de Gestion
+    # Alertes Contrôle de Gestion Permanentes (Chèques non encaissés, Factures Clients en attente, Factures Fournisseurs non payées)
     alerts = []
-    for fac in db["SE Facture Client"]:
-        if fac.get("statut") == "Échue":
-            alerts.append(
-                {
-                    "level": "red",
-                    "title": f"Facture Échue : {fac['name']} ({fac['client']})",
-                    "detail": f"Reste à encaisser : {fac['reste_a_encaisser']:,.2f} DZD — Retard : +{fac['jours_retard']} jours",
-                    "doctype": "SE Facture Client",
-                    "docname": fac["name"],
-                }
-            )
-    for enc in db["SE Encaissement"]:
-        if enc.get("mode_paiement") == "Chèque" and enc.get("statut_cheque") == "En portefeuille (Non encaissé)":
+    seen_chqs = set()
+    for enc in db.get("SE Encaissement", []):
+        if enc.get("mode_paiement") == "Chèque" and enc.get("statut") != "Annulé" and (not enc.get("statut_cheque") or "non encaiss" in str(enc.get("statut_cheque", "")).lower()):
+            ref_c = str(enc.get("ref_paiement") or enc["name"])
+            seen_chqs.add(ref_c)
             alerts.append(
                 {
                     "level": "orange",
-                    "title": f"Chèque non encaissé : {enc.get('ref_paiement') or enc['name']}",
-                    "detail": f"{enc['client']} — {enc['montant']:,.2f} DZD en portefeuille (> 7 jours)",
+                    "title": f"✉️ Chèque non encaissé : {ref_c}",
+                    "detail": f"{enc.get('client', '')} — {float(enc.get('montant') or 0):,.2f} DZD en portefeuille",
                     "doctype": "SE Encaissement",
                     "docname": enc["name"],
                 }
             )
-    for b in db["SE Budget Annuel"]:
+    for chq in db.get("SE Registre Cheque", []):
+        if chq.get("statut") not in ("Encaissé (Cleared)", "Payé (Paid)", "Annulé (Cancelled)"):
+            ref_c = str(chq.get("numero_cheque") or chq.get("name"))
+            if ref_c not in seen_chqs:
+                seen_chqs.add(ref_c)
+                alerts.append(
+                    {
+                        "level": "orange",
+                        "title": f"✉️ Chèque en circulation : {ref_c} ({chq.get('tiers', '')})",
+                        "detail": f"Montant : {float(chq.get('montant') or 0):,.2f} DZD — Statut : {chq.get('statut', '')}",
+                        "doctype": "__HSE_CHEQUES__",
+                        "docname": chq.get("name", ""),
+                    }
+                )
+    for fac in db.get("SE Facture Client", []):
+        if float(fac.get("reste_a_encaisser") or 0) > 0.01 and fac.get("statut") != "Annulée":
+            alerts.append(
+                {
+                    "level": "red" if fac.get("statut") == "Échue" else "orange",
+                    "title": f"🧾 Facture Client en attente ({fac.get('statut')}) : {fac['name']} ({fac.get('client', '')})",
+                    "detail": f"Reste à encaisser : {float(fac['reste_a_encaisser']):,.2f} DZD" + (f" — Retard : +{fac['jours_retard']} jours" if fac.get("jours_retard") else ""),
+                    "doctype": "SE Facture Client",
+                    "docname": fac["name"],
+                }
+            )
+    for ff in db.get("SE Facture Fournisseur", []):
+        if float(ff.get("reste_a_payer") or 0) > 0.01 and ff.get("statut") != "Annulée":
+            alerts.append(
+                {
+                    "level": "red" if ff.get("statut") == "Échue" else "orange",
+                    "title": f"📥 Facture Fournisseur non payée ({ff.get('statut')}) : {ff['name']} ({ff.get('fournisseur', '')})",
+                    "detail": f"Reste à payer : {float(ff['reste_a_payer']):,.2f} DZD — Échéance : {ff.get('date_echeance', '—')}",
+                    "doctype": "SE Facture Fournisseur",
+                    "docname": ff["name"],
+                }
+            )
+    for b in db.get("SE Budget Annuel", []):
         if b.get("statut_budget") == "Dépassement":
             alerts.append(
                 {
@@ -987,9 +1015,13 @@ HTML_INDEX = r"""<!DOCTYPE html>
 <title>Saint Eugène ERP 2026 — Direction Financière & Contrôle de Gestion (4★ Alger)</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="/rh_module.js"></script>
 <script src="/hse_extensions.js"></script>
 <style>
+  body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  .kpi-val, table.frappe-list td { font-variant-numeric: tabular-nums; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #b45309 !important; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12); }
   :root {
     --bg: #f1f5f9;
     --card: #ffffff;
@@ -1089,6 +1121,7 @@ HTML_INDEX = r"""<!DOCTYPE html>
     <div class="topbar-title">
       <span id="viewTitle">Direction Saint Eugène 2026</span>
       <span class="badge-scf">Normes SCF Algérie • DZD</span>
+      <span id="liveAlertsTopBadge" onclick="showWorkspace()" style="cursor:pointer;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:11px;padding:3px 9px;border-radius:999px;font-weight:800;">🔔 Alertes</span>
     </div>
     <div class="topbar-actions" style="display:flex;align-items:center;gap:8px;">
       <div id="userBadgeTop" style="display:flex;align-items:center;gap:8px;background:#f8fafc;padding:4px 10px;border-radius:20px;border:1px solid #cbd5e1;font-size:12px;">
@@ -1096,6 +1129,7 @@ HTML_INDEX = r"""<!DOCTYPE html>
         <span class="pill" id="currentUserRoleBadge" style="background:#dbeafe;color:#1e40af;font-weight:700;">Administrateur</span>
         <button type="button" class="btn" style="padding:2px 8px;font-size:11px;" onclick="openSwitchUserModal()">Changer</button>
       </div>
+      <button id="topBtnAdminUsers" class="btn" onclick="showList('SE Utilisateur')" title="Gestion directe des utilisateurs (Admin)">👥 Utilisateurs</button>
       <button class="btn" onclick="showWorkspace()">Tableau de Bord 2026</button>
       <button id="topBtnNewFac" class="btn btn-gold" onclick="openNewDoc('SE Facture Client')">+ Nouvelle Facture</button>
       <button id="topBtnNewPro" class="btn" style="border-color:#38bdf8;background:#0284c7;color:#fff;" onclick="openNewDoc('SE Facture Pro Forma')">+ Pro Forma</button>
@@ -1228,12 +1262,15 @@ function updateUserUI() {
   }
 
   const isConsultant = (CURRENT_USER.role === "Consultant");
+  const isAdm = (CURRENT_USER.role === "Administrateur");
   const btnFac = document.getElementById("topBtnNewFac");
   const btnPro = document.getElementById("topBtnNewPro");
   const btnEnc = document.getElementById("topBtnNewEnc");
+  const btnUsers = document.getElementById("topBtnAdminUsers");
   if (btnFac) btnFac.style.display = isConsultant ? "none" : "";
   if (btnPro) btnPro.style.display = isConsultant ? "none" : "";
   if (btnEnc) btnEnc.style.display = isConsultant ? "none" : "";
+  if (btnUsers) btnUsers.style.display = isAdm ? "" : "none";
 }
 
 function openSwitchUserModal() {
@@ -1343,6 +1380,7 @@ const NAV_GROUPS = [
       { label: "🏢 Clients (Corporate / Agences)", doctype: "SE Client" },
       { label: "🚚 Fournisseurs", doctype: "SE Fournisseur" },
       { label: "📥 Import Rapports Hotix HNG", action: "hse_hotix" },
+      { label: "📊 Import Excel (CPA / RH / Enc.)", action: "hse_excel_center" },
       { label: "📄 Scan OCR, Multi-Paiements & Catégories", action: "hse_ocr_expenses" },
       { label: "🤝 Conventions & Tarifs Hôtel", action: "hse_conventions" }
     ]
@@ -1381,7 +1419,8 @@ const NAV_GROUPS = [
       { label: "🏦 Emprunts & Dettes (Cl. 16)", doctype: "SE Emprunt et Dette" },
       { label: "📑 Contrats & Abonnements", doctype: "SE Contrat et Abonnement" },
       { label: "🏦 Emprunt BDL (Indépendant Solde CPA)", action: "hse_bdl" },
-      { label: "📘 Comptabilité Générale SCF (Hybride)", action: "hse_scf" }
+      { label: "🏛️ États Comptables : Bilan & TCR (2027)", action: "hse_bilan_tcr" },
+      { label: "📘 Comptabilité Générale SCF (LF 2027)", action: "hse_scf" }
     ]
   },
   {
@@ -1485,16 +1524,54 @@ function showWorkspace() {
     </div>
   `).join("");
 
-  let alertsHtml = d.alerts.map(a => `
-    <div class="alert-item ${a.level}" onclick="openDoc('${a.doctype}', '${a.docname}')">
+  const dbRef = APP_STATE.db || {};
+  const chqPending = [
+    ...(dbRef["SE Encaissement"] || []).filter(e => e.mode_paiement === "Chèque" && e.statut !== "Annulé" && (!e.statut_cheque || String(e.statut_cheque).toLowerCase().includes("non encaiss"))),
+    ...(dbRef["SE Registre Cheque"] || []).filter(c => !["Encaissé (Cleared)", "Payé (Paid)", "Annulé (Cancelled)"].includes(c.statut))
+  ];
+  const fcPending = (dbRef["SE Facture Client"] || []).filter(x => Number(x.reste_a_encaisser || 0) > 0.01 && x.statut !== "Annulée");
+  const ffUnpaid = (dbRef["SE Facture Fournisseur"] || []).filter(x => Number(x.reste_a_payer || 0) > 0.01 && x.statut !== "Annulée");
+  const topAlertEl = document.getElementById("liveAlertsTopBadge");
+  if (topAlertEl) {
+    topAlertEl.innerHTML = `🔔 Alertes (${chqPending.length + fcPending.length + ffUnpaid.length}) : ${chqPending.length} Chq • ${fcPending.length} Cli • ${ffUnpaid.length} Fourn`;
+  }
+
+  let alertsHtml = d.alerts.map(a => {
+    const clickAct = a.doctype === "__HSE_CHEQUES__" ? `window.showHseModule('cheques')` : `openDoc('${a.doctype}', '${a.docname}')`;
+    return `
+    <div class="alert-item ${a.level}" onclick="${clickAct}">
       <div><b>${a.title}</b> — ${a.detail}</div>
       <span class="pill ${a.level}">Action requise →</span>
+    </div>`;
+  }).join("");
+
+  const permanentCards = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:16px;">
+      <div class="table-card" onclick="window.showHseModule('cheques')" style="padding:14px 16px;border-left:5px solid #ea580c;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:12px;color:#9a3412;">✉️ CHÈQUES NON ENCAISSÉS</b><span class="pill orange">${chqPending.length}</span></div>
+        <div style="font-size:18px;font-weight:800;margin-top:6px;">${fmtDZD(chqPending.reduce((a, x) => a + Number(x.montant || 0), 0))}</div>
+      </div>
+      <div class="table-card" onclick="showList('SE Facture Client')" style="padding:14px 16px;border-left:5px solid #dc2626;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:12px;color:#991b1b;">🧾 FACTURES CLIENTS EN ATTENTE</b><span class="pill red">${fcPending.length}</span></div>
+        <div style="font-size:18px;font-weight:800;margin-top:6px;">${fmtDZD(fcPending.reduce((a, x) => a + Number(x.reste_a_encaisser || 0), 0))}</div>
+      </div>
+      <div class="table-card" onclick="showList('SE Facture Fournisseur')" style="padding:14px 16px;border-left:5px solid #d97706;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:12px;color:#92400e;">📥 FACTURES FOURNISSEURS NON PAYÉES</b><span class="pill orange">${ffUnpaid.length}</span></div>
+        <div style="font-size:18px;font-weight:800;margin-top:6px;">${fmtDZD(ffUnpaid.reduce((a, x) => a + Number(x.reste_a_payer || 0), 0))}</div>
+      </div>
     </div>
-  `).join("");
+  `;
 
   document.getElementById("mainContent").innerHTML = `
+    ${permanentCards}
     <div class="alerts-panel">
-      <h3>🔔 Alertes Automatiques Contrôle de Gestion (${d.alerts.length} actives)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h3 style="margin:0;">🔔 Notifications Permanentes Contrôle de Gestion (${d.alerts.length} actives)</h3>
+        <div style="display:flex;gap:6px;">
+          <button class="btn" style="font-size:11.5px;padding:4px 10px;" onclick="window.showHseModule('bilan_tcr')">🏛️ Bilan & TCR (LF 2027)</button>
+          <button class="btn btn-gold" style="font-size:11.5px;padding:4px 10px;" onclick="window.showHseModule('excel_center')">📥 Import Excel (CPA / RH / Enc.)</button>
+        </div>
+      </div>
       ${alertsHtml || '<div style="color:var(--green);font-size:13px;">Aucune alerte critique en attente.</div>'}
     </div>
     <div class="kpi-grid">${kpiHtml}</div>
@@ -1584,10 +1661,7 @@ function showList(doctype, search = "") {
   const canDelete = (CURRENT_USER.role === "Administrateur");
   const canCreate = (CURRENT_USER.role !== "Consultant") && (doctype !== "SE Utilisateur" || CURRENT_USER.role === "Administrateur") && (doctype !== "SE Journal Audit");
 
-  let thHtml = `<th>Référence (ID)</th>` + listFields.map(f => `<th>${f.label}</th>`).join("");
-  if (canDelete) {
-    thHtml += `<th style="text-align:center;width:48px;">Action</th>`;
-  }
+  let thHtml = `<th>Référence (ID)</th>` + listFields.map(f => `<th>${f.label}</th>`).join("") + `<th style="text-align:center;width:82px;">Actions</th>`;
 
   let trHtml = filtered.map(r => {
     let tds = `<td><b>${r.name}</b></td>`;
@@ -1611,19 +1685,22 @@ function showList(doctype, search = "") {
       }
       }
     });
-    if (canDelete) {
-      tds += `<td style="text-align:center;" onclick="event.stopPropagation();">
-        <button type="button" class="btn" style="padding:2px 6px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;border-radius:4px;font-size:11px;cursor:pointer;" title="Supprimer cet élément" onclick="triggerDeleteDoc('${doctype}', '${r.name.replace(/'/g, "\\'")}')">🗑️</button>
-      </td>`;
-    }
-    return `<tr onclick="openDoc('${doctype}', '${r.name.replace(/'/g, "\\'")}')">${tds}</tr>`;
+    const safeId = r.name.replace(/'/g, "\\'");
+    tds += `<td style="text-align:center;white-space:nowrap;" onclick="event.stopPropagation();">
+      <button type="button" class="btn" style="padding:2px 6px;font-size:11px;" title="Modifier" onclick="openDoc('${doctype}', '${safeId}')">✏️</button>
+      ${canDelete ? `<button type="button" class="btn" style="padding:2px 6px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;border-radius:4px;font-size:11px;cursor:pointer;" title="Supprimer cet élément" onclick="triggerDeleteDoc('${doctype}', '${safeId}')">🗑️</button>` : ""}
+    </td>`;
+    return `<tr onclick="openDoc('${doctype}', '${safeId}')">${tds}</tr>`;
   }).join("");
 
   document.getElementById("mainContent").innerHTML = `
     <div class="table-card">
       <div class="table-toolbar">
         <input class="search-input" placeholder="Rechercher dans ${labelTitle}..." value="${search}" oninput="showList('${doctype}', this.value)">
-        ${canCreate ? `<button class="btn btn-primary" onclick="openNewDoc('${doctype}')">+ Nouveau (${labelTitle})</button>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${["SE Encaissement", "SE Employe", "SE Operation Bancaire"].includes(doctype) && canCreate ? `<button class="btn" style="border-color:#0284c7;color:#0369a1;" onclick="window.showHseModule('excel_center')">📥 Importer Excel</button>` : ""}
+          ${canCreate ? `<button class="btn btn-primary" onclick="openNewDoc('${doctype}')">+ Nouveau (${labelTitle})</button>` : ''}
+        </div>
       </div>
       <table class="frappe-list">
         <thead><tr>${thHtml}</tr></thead>
@@ -1937,10 +2014,12 @@ function computeInvoiceDocClient(doc, cfg) {
   const totalHt = Math.round((htHeb + htSrv) * 100) / 100;
   const totalTva = Math.round((tvaHeb + tvaSrv) * 100) / 100;
 
-  // 4. Droit de timbre fiscal : calculé APRÈS sur le total TTC espèces, puis ajouté
+  // 4. Droit de timbre fiscal (Barème progressif Code du Timbre + Plafond LF 2027 : 10 000 DA max sur Espèces)
   let timbre = 0;
-  if (doc.mode_paiement_prevu === "Espèces") {
-    timbre = Math.min(10000, Math.max(100, Math.round(totalTtc * 0.01)));
+  if (doc.mode_paiement_prevu === "Espèces" && totalTtc > 300) {
+    const tr100 = Math.ceil(totalTtc / 100.0);
+    const rawT = totalTtc <= 30000 ? (tr100 * 1.0) : (totalTtc <= 100000 ? (tr100 * 1.5) : (tr100 * 2.0));
+    timbre = Math.min(10000, Math.max(5, Math.round(rawT * 100) / 100));
   }
   const net = Math.round((totalTtc + timbre) * 100) / 100;
 

@@ -414,10 +414,17 @@ def main() -> None:
 <title>Accès Privé — Saint Eugène ERP 2026 (Hôtel 4★ Alger)</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="utilisateurs.js"></script>
 <script src="rh_module.js"></script>
 <script src="hse_extensions.js"></script>
 <style>
+  /* Améliorations visuelles subtiles : lisibilité financière, espacement & focus sans altérer l'identité 4★ */
+  body {{ -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; line-height: 1.45; }}
+  .kpi-val, table.frappe-list td {{ font-variant-numeric: tabular-nums; }}
+  table.frappe-list th {{ letter-spacing: 0.35px; font-weight: 700; }}
+  table.frappe-list tbody tr {{ transition: background-color 0.12s ease; }}
+  input:focus, select:focus, textarea:focus {{ outline: none; border-color: #b45309 !important; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12); }}
   :root {{
     --bg: #f1f5f9;
     --card: #ffffff;
@@ -781,6 +788,7 @@ def main() -> None:
         <span id="viewTitle">Direction Saint Eugène 2026</span>
         <span class="badge-scf">Normes SCF Algérie • DZD</span>
         <span id="liveTodayBadge" title="Date du jour détectée automatiquement" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;white-space:nowrap;">📅 —</span>
+        <span id="liveAlertsTopBadge" onclick="showWorkspace()" title="Notifications permanentes : Chèques non encaissés, Factures clients en attente & Factures fournisseurs non payées" style="cursor:pointer;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;font-size:11px;padding:2px 9px;border-radius:999px;font-weight:800;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">🔔 Alertes (0)</span>
         <span id="liveSyncBadge" onclick="showGoogleSheetBackupCenter()" title="État de la Synchronisation Temps Réel & Sauvegarde Cloud" style="cursor:pointer;background:#dcfce7;color:#15803d;border:1px solid #86efac;font-size:11px;padding:2px 9px;border-radius:999px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">🟢 En ligne & Synchronisé</span>
       </div>
     </div>
@@ -794,7 +802,8 @@ def main() -> None:
       <button id="topBtnNewFac" class="btn btn-gold hide-mobile" onclick="openNewDoc('SE Facture Client')">+ Facture Client</button>
       <button id="topBtnNewPro" class="btn hide-mobile" style="border-color:#38bdf8;background:#0284c7;color:#fff;" onclick="openNewDoc('SE Facture Pro Forma')">+ Pro Forma</button>
       <button id="topBtnNewEnc" class="btn btn-primary hide-mobile" onclick="openNewDoc('SE Encaissement')">+ Encaissement</button>
-      <button class="btn hide-mobile" style="border-color:#cbd5e1;" onclick="changePasswordFromLogin(event)" title="Modifier le mot de passe d'accès">🔑 Mot de passe</button>
+      <button id="topBtnAdminUsers" class="btn hide-mobile" style="border-color:#cbd5e1;" onclick="openUsersManagementModal(event)" title="Gestion directe des utilisateurs & permissions (Admin)">👥 Utilisateurs</button>
+      <button class="btn hide-mobile" style="border-color:#cbd5e1;" onclick="changePasswordFromLogin(event)" title="Modifier mon mot de passe">🔑 Mot de passe</button>
       <button class="btn btn-green" onclick="showGoogleSheetBackupCenter()" title="Centre de Sauvegarde, Restauration & Synchronisation Cloud">☁️ Sauvegarde & Cloud</button>
       <button class="btn" style="border-color:#fca5a5;color:#dc2626;" onclick="lockSession()" title="Verrouiller">🔒</button>
     </div>
@@ -842,22 +851,30 @@ def main() -> None:
     </div>
     <div id="usersListTable" style="margin-bottom:16px;overflow-x:auto;"></div>
     <div style="background:#f1f5f9;border-radius:8px;padding:14px;">
-      <div style="font-weight:700;font-size:13px;margin-bottom:10px;color:#0f172a;">➕ Ajouter un nouvel utilisateur</div>
-      <div class="form-grid" style="grid-template-columns:repeat(3, 1fr);gap:10px;">
+      <div style="font-weight:700;font-size:13px;margin-bottom:10px;color:#0f172a;">➕ Ajouter un nouvel utilisateur (Séparation stricte des profils)</div>
+      <div class="form-grid" style="grid-template-columns:repeat(4, 1fr);gap:10px;">
         <div class="form-group">
-          <label style="font-size:11.5px;font-weight:600;">Nom</label>
+          <label style="font-size:11.5px;font-weight:600;">Nom Complet</label>
           <input type="text" id="new_user_nom" placeholder="Ex: Karim Benali" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
         </div>
         <div class="form-group">
-          <label style="font-size:11.5px;font-weight:600;">Rôle / Fonction</label>
-          <input type="text" id="new_user_role" placeholder="Ex: Réceptionniste" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+          <label style="font-size:11.5px;font-weight:600;">Identifiant</label>
+          <input type="text" id="new_user_ident" placeholder="Ex: karim" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+        </div>
+        <div class="form-group">
+          <label style="font-size:11.5px;font-weight:600;">Rôle Autorisé</label>
+          <select id="new_user_role" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;font-weight:600;">
+            <option value="Utilisateur Normal">Utilisateur Normal (Opérationnel sans suppression)</option>
+            <option value="Consultant">Consultant (Lecture seule & Impression)</option>
+            <option value="Administrateur">Administrateur (Accès complet)</option>
+          </select>
         </div>
         <div class="form-group">
           <label style="font-size:11.5px;font-weight:600;">Mot de passe</label>
-          <input type="text" id="new_user_pwd" placeholder="Ex: pass2026" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
+          <input type="password" id="new_user_pwd" placeholder="Mot de passe..." autocomplete="new-password" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;">
         </div>
       </div>
-      <button type="button" class="btn btn-gold" style="margin-top:12px;width:100%;font-size:12.5px;padding:8px;" onclick="addNewUserFromModal()">+ Enregistrer cet utilisateur</button>
+      <button type="button" class="btn btn-gold" style="margin-top:12px;width:100%;font-size:12.5px;padding:8px;" onclick="addNewUserFromModal()">+ Créer ce Compte Utilisateur</button>
     </div>
     <div style="display:flex;justify-content:space-between;margin-top:16px;align-items:center;">
       <button type="button" class="btn" style="font-size:12px;" onclick="downloadUsersJsFile()">💾 Télécharger utilisateurs.js</button>
@@ -944,7 +961,29 @@ function getEffectivePassword() {{
 
 function changePasswordFromLogin(e) {{
   if (e) e.preventDefault();
-  openUsersManagementModal(e);
+  if (CURRENT_USER && CURRENT_USER.role === "Administrateur") {{
+    openUsersManagementModal(e);
+    return;
+  }}
+  // Profil non-administrateur : changement sécurisé de son propre mot de passe uniquement (séparation stricte)
+  const oldPwd = prompt(`🔐 Changement de mot de passe personnel (${{CURRENT_USER ? CURRENT_USER.nom : "Utilisateur"}})\nEntrez votre mot de passe actuel :`);
+  if (!oldPwd) return;
+  const list = getUsersList();
+  const me = list.find(u => (u.id === CURRENT_USER.id || u.name === CURRENT_USER.id || u.nom === CURRENT_USER.nom));
+  if (!me || String(me.mot_de_passe || "").trim() !== oldPwd.trim()) {{
+    alert("❌ Mot de passe actuel incorrect.");
+    return;
+  }}
+  const newPwd = prompt("Entrez votre nouveau mot de passe (minimum 4 caractères) :");
+  if (!newPwd || newPwd.trim().length < 4) {{
+    alert("⚠️ Mot de passe trop court.");
+    return;
+  }}
+  me.mot_de_passe = newPwd.trim();
+  saveUsersList(list);
+  recordAuditModification("SE Utilisateur", me.id || me.name, "🔑 Changement Mot de Passe Personnel", `Mot de passe modifié par ${{me.nom}}`);
+  saveDB();
+  showToast("✅ Votre mot de passe personnel a été mis à jour !");
 }}
 
 const LOGO_BASE64_URI = "{LOGO_BASE64_URI}";
@@ -1028,18 +1067,21 @@ function updateUserUI() {{
   }}
 
   const isConsultant = (CURRENT_USER.role === "Consultant");
+  const isAdm = (CURRENT_USER.role === "Administrateur");
   const btnFac = document.getElementById("topBtnNewFac");
   const btnPro = document.getElementById("topBtnNewPro");
   const btnEnc = document.getElementById("topBtnNewEnc");
+  const btnUsers = document.getElementById("topBtnAdminUsers");
   if (btnFac) btnFac.style.display = isConsultant ? "none" : "";
   if (btnPro) btnPro.style.display = isConsultant ? "none" : "";
   if (btnEnc) btnEnc.style.display = isConsultant ? "none" : "";
+  if (btnUsers) btnUsers.style.display = isAdm ? "" : "none";
 }}
 
 function openSwitchUserModal() {{
   const sel = document.getElementById("switchUserSelect");
   if (sel) {{
-    const dbUsers = (typeof DB !== "undefined" && DB["SE Utilisateur"]) || getUsersList() || DEFAULT_USERS_LIST;
+    const dbUsers = getUsersList().filter(u => u.statut !== "Désactivé");
     sel.innerHTML = dbUsers.map(u => `<option value="${{u.name || u.id}}" ${{(u.name === CURRENT_USER.id || u.id === CURRENT_USER.id) ? "selected" : ""}}>${{u.nom}} — ${{u.role}}</option>`).join("");
     onSwitchUserSelectChange(sel.value);
   }}
@@ -1077,10 +1119,16 @@ function confirmSwitchUser() {{
   const sel = document.getElementById("switchUserSelect");
   const pwdInput = document.getElementById("switchUserPassword");
   const errEl = document.getElementById("switchUserErr");
-  const dbUsers = (typeof DB !== "undefined" && DB["SE Utilisateur"]) || getUsersList() || DEFAULT_USERS_LIST;
+  const dbUsers = getUsersList();
   const target = dbUsers.find(u => (u.name === sel.value || u.id === sel.value));
 
-  if (!target) return;
+  if (!target || target.statut === "Désactivé") {{
+    if (errEl) {{
+      errEl.style.display = "block";
+      errEl.textContent = "⚠️ Ce compte utilisateur est désactivé.";
+    }}
+    return;
+  }}
   const typedPwd = (pwdInput.value || "").trim();
   const isMaster = (typedPwd === "1234567890");
   const isUserPwd = (typedPwd === String(target.mot_de_passe || "").trim());
@@ -1313,36 +1361,67 @@ const DEFAULT_USERS_LIST = [
 
 const MASTER_PASSWORDS = ["1234567890"];
 
+function normalizeUsersArray(rawList) {{
+  return (rawList || []).map((u, i) => {{
+    const uid = u.id || u.name || ("USR-" + String(i + 1).padStart(3, "0"));
+    const validRole = ["Administrateur", "Utilisateur Normal", "Consultant"].includes(u.role) ? u.role : "Utilisateur Normal";
+    return {{
+      id: uid,
+      name: uid,
+      identifiant: u.identifiant || ("user" + (i + 1)),
+      nom: u.nom || u.role || ("Utilisateur " + (i + 1)),
+      role: validRole,
+      mot_de_passe: String(u.mot_de_passe || "user2026"),
+      email: u.email || "",
+      statut: u.statut || "Actif",
+      derniere_connexion: u.derniere_connexion || ""
+    }};
+  }});
+}}
+
 function getUsersList() {{
-  if (typeof window.UTILISATEURS_CONFIG !== "undefined" && Array.isArray(window.UTILISATEURS_CONFIG) && window.UTILISATEURS_CONFIG.length > 0) {{
-    return window.UTILISATEURS_CONFIG;
+  if (typeof DB !== "undefined" && Array.isArray(DB["SE Utilisateur"]) && DB["SE Utilisateur"].length > 0) {{
+    return normalizeUsersArray(DB["SE Utilisateur"]);
   }}
   const saved = localStorage.getItem("saint_eugene_utilisateurs_custom");
   if (saved) {{
     try {{
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) return normalizeUsersArray(parsed);
     }} catch (e) {{}}
   }}
-  return DEFAULT_USERS_LIST;
+  if (typeof window.UTILISATEURS_CONFIG !== "undefined" && Array.isArray(window.UTILISATEURS_CONFIG) && window.UTILISATEURS_CONFIG.length > 0) {{
+    return normalizeUsersArray(window.UTILISATEURS_CONFIG);
+  }}
+  return normalizeUsersArray(DEFAULT_USERS_LIST);
 }}
 
 function saveUsersList(list) {{
-  localStorage.setItem("saint_eugene_utilisateurs_custom", JSON.stringify(list));
-  window.UTILISATEURS_CONFIG = list;
+  const norm = normalizeUsersArray(list);
+  localStorage.setItem("saint_eugene_utilisateurs_custom", JSON.stringify(norm));
+  window.UTILISATEURS_CONFIG = norm;
+  if (typeof DB !== "undefined" && DB && typeof DB === "object") {{
+    DB["SE Utilisateur"] = norm;
+    try {{ localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }} catch (e) {{}}
+  }}
   populateUsersSelect();
 }}
 
 function populateUsersSelect() {{
   const sel = document.getElementById("loginRole");
   if (!sel) return;
-  const list = getUsersList();
+  const list = getUsersList().filter(u => u.statut !== "Désactivé");
   const currentVal = sel.value;
-  sel.innerHTML = list.map(u => `<option value="${{u.role}}" ${{u.role === currentVal ? "selected" : ""}}>${{u.nom ? u.nom + " — " : ""}}${{u.role}}</option>`).join("");
+  sel.innerHTML = list.map(u => `<option value="${{u.id}}" ${{(u.id === currentVal || u.role === currentVal) ? "selected" : ""}}>${{u.nom}} (${{u.identifiant}}) — ${{u.role}}</option>`).join("");
 }}
 
 function openUsersManagementModal(e) {{
   if (e) e.preventDefault();
+  const isLoginScreenOpen = document.getElementById("loginScreen") && !document.getElementById("loginScreen").classList.contains("hidden");
+  if (isLoginScreenOpen || !CURRENT_USER || CURRENT_USER.role !== "Administrateur") {{
+    alert("🔒 Sécurité : La gestion des comptes utilisateurs est strictement réservée à l'Administrateur connecté.");
+    return;
+  }}
   const m = document.getElementById("usersModal");
   if (!m) return;
   m.style.display = "flex";
@@ -1362,28 +1441,100 @@ function renderUsersListTable() {{
     <table style="width:100%;border-collapse:collapse;font-size:12px;">
       <thead>
         <tr style="background:#0f172a;color:#fff;text-align:left;">
-          <th style="padding:7px 8px;">Nom</th>
-          <th style="padding:7px 8px;">Rôle</th>
+          <th style="padding:7px 8px;">ID / Login</th>
+          <th style="padding:7px 8px;">Nom Complet</th>
+          <th style="padding:7px 8px;">Rôle (3 Profils)</th>
+          <th style="padding:7px 8px;">Statut</th>
           <th style="padding:7px 8px;">Mot de passe</th>
-          <th style="padding:7px 8px;text-align:center;">Action</th>
+          <th style="padding:7px 8px;text-align:center;">Actions Admin</th>
         </tr>
       </thead>
       <tbody>
         ${{list.map((u, idx) => `
           <tr style="border-bottom:1px solid #e2e8f0;background:${{idx % 2 === 0 ? '#fff' : '#f8fafc'}};">
-            <td style="padding:6px 8px;font-weight:600;">${{u.nom || 'Utilisateur'}}</td>
-            <td style="padding:6px 8px;color:#475569;">${{u.role || ''}}</td>
+            <td style="padding:6px 8px;font-family:monospace;font-size:11px;"><b>${{u.id}}</b><br><span style="color:#64748b;">${{u.identifiant}}</span></td>
+            <td style="padding:6px 8px;font-weight:700;">${{u.nom}}</td>
+            <td style="padding:6px 8px;">
+              <select onchange="changeUserRoleDirect(${{idx}}, this.value)" style="padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-size:11.5px;font-weight:600;">
+                ${{["Administrateur", "Utilisateur Normal", "Consultant"].map(r => `<option value="${{r}}" ${{u.role === r ? "selected" : ""}}>${{r}}</option>`).join("")}}
+              </select>
+            </td>
+            <td style="padding:6px 8px;">
+              <span class="pill ${{u.statut === 'Désactivé' ? 'red' : 'green'}}" style="cursor:pointer;" onclick="toggleUserActiveDirect(${{idx}})" title="Cliquer pour Activer / Désactiver">${{u.statut || 'Actif'}}</span>
+            </td>
             <td style="padding:6px 8px;">
               <span style="letter-spacing:2px;font-family:monospace;color:#64748b;">••••••••</span>
             </td>
-            <td style="padding:6px 8px;text-align:center;">
-              <button type="button" class="btn" style="padding:2px 6px;color:#dc2626;" onclick="deleteUser(${{idx}})" title="Supprimer">✕</button>
+            <td style="padding:6px 8px;text-align:center;white-space:nowrap;">
+              <button type="button" class="btn" style="padding:2px 7px;font-size:11px;" onclick="editUserDirect(${{idx}})" title="Modifier Nom / Login">✏️</button>
+              <button type="button" class="btn" style="padding:2px 7px;font-size:11px;color:#0284c7;" onclick="resetUserPwdDirect(${{idx}})" title="Réinitialiser mot de passe">🔑</button>
+              <button type="button" class="btn" style="padding:2px 7px;font-size:11px;color:#dc2626;" onclick="deleteUser(${{idx}})" title="Supprimer">🗑️</button>
             </td>
           </tr>
         `).join("")}}
       </tbody>
     </table>
   `;
+}}
+
+function changeUserRoleDirect(idx, newRole) {{
+  const list = getUsersList();
+  if (!list[idx]) return;
+  const adminsLeft = list.filter((u, i) => (i === idx ? newRole : u.role) === "Administrateur" && u.statut !== "Désactivé").length;
+  if (adminsLeft === 0) {{
+    alert("⚠️ Au moins un Administrateur actif doit être conservé.");
+    renderUsersListTable();
+    return;
+  }}
+  const oldR = list[idx].role;
+  list[idx].role = newRole;
+  saveUsersList(list);
+  recordAuditModification("SE Utilisateur", list[idx].id, "🛡️ Changement Rôle", `${{list[idx].nom}} : [${{oldR}} → ${{newRole}}]`);
+  renderUsersListTable();
+  showToast(`✅ Rôle de ${{list[idx].nom}} changé en ${{newRole}}`);
+}}
+
+function toggleUserActiveDirect(idx) {{
+  const list = getUsersList();
+  if (!list[idx]) return;
+  const nextSt = list[idx].statut === "Désactivé" ? "Actif" : "Désactivé";
+  if (nextSt === "Désactivé" && list[idx].role === "Administrateur") {{
+    const activeAdmins = list.filter((u, i) => i !== idx && u.role === "Administrateur" && u.statut !== "Désactivé").length;
+    if (activeAdmins === 0) {{ alert("⚠️ Impossible de désactiver le seul Administrateur actif."); return; }}
+  }}
+  list[idx].statut = nextSt;
+  saveUsersList(list);
+  recordAuditModification("SE Utilisateur", list[idx].id, "🔄 Statut Compte", `${{list[idx].nom}} → ${{nextSt}}`);
+  renderUsersListTable();
+  showToast(`👤 Compte ${{list[idx].nom}} : ${{nextSt}}`);
+}}
+
+function editUserDirect(idx) {{
+  const list = getUsersList();
+  const u = list[idx];
+  if (!u) return;
+  const newNom = prompt("Nom complet de l'utilisateur :", u.nom);
+  if (!newNom || !newNom.trim()) return;
+  const newIdent = prompt("Identifiant de connexion :", u.identifiant);
+  if (!newIdent || !newIdent.trim()) return;
+  u.nom = newNom.trim();
+  u.identifiant = newIdent.trim();
+  saveUsersList(list);
+  recordAuditModification("SE Utilisateur", u.id, "✏️ Modification Utilisateur", `Nom: ${{u.nom}} | Login: ${{u.identifiant}}`);
+  renderUsersListTable();
+  showToast(`✅ Utilisateur ${{u.nom}} mis à jour.`);
+}}
+
+function resetUserPwdDirect(idx) {{
+  const list = getUsersList();
+  const u = list[idx];
+  if (!u) return;
+  const np = prompt(`🔑 Nouveau mot de passe pour ${{u.nom}} (${{u.role}}) :`);
+  if (!np || !np.trim()) return;
+  u.mot_de_passe = np.trim();
+  saveUsersList(list);
+  recordAuditModification("SE Utilisateur", u.id, "🔑 Réinitialisation Mot de Passe", `Mot de passe réinitialisé par l'Administrateur pour ${{u.nom}}`);
+  showToast(`🔑 Nouveau mot de passe enregistré pour ${{u.nom}}`);
 }}
 
 function updateUserPassword(idx, newPwd) {{
@@ -1401,31 +1552,40 @@ function deleteUser(idx) {{
     alert("Vous devez conserver au moins un utilisateur.");
     return;
   }}
-  if (confirm(`Supprimer l'utilisateur ${{list[idx].nom || list[idx].role}} ?`)) {{
-    list.splice(idx, 1);
+  if (list[idx].role === "Administrateur" && list.filter((u, i) => i !== idx && u.role === "Administrateur").length === 0) {{
+    alert("Impossible de supprimer le dernier Administrateur.");
+    return;
+  }}
+  if (confirm(`Êtes-vous sûr de vouloir supprimer cet élément ? Cette action peut être irréversible.\n\nUtilisateur : ${{list[idx].nom}} (${{list[idx].role}})`)) {{
+    const removed = list.splice(idx, 1)[0];
     saveUsersList(list);
+    recordAuditModification("SE Utilisateur", removed.id, "🗑️ Suppression Utilisateur", `Compte supprimé : ${{removed.nom}} (${{removed.role}})`);
     renderUsersListTable();
   }}
 }}
 
 function addNewUserFromModal() {{
   const nom = (document.getElementById("new_user_nom").value || "").trim();
-  const role = (document.getElementById("new_user_role").value || "").trim();
+  const identEl = document.getElementById("new_user_ident");
+  const ident = (identEl ? identEl.value : "").trim() || nom.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) || ("user" + Date.now().toString().slice(-3));
+  const role = (document.getElementById("new_user_role").value || "Utilisateur Normal").trim();
   const pwd = (document.getElementById("new_user_pwd").value || "").trim();
 
-  if (!role || !pwd) {{
-    alert("Veuillez renseigner au moins un rôle et un mot de passe.");
+  if (!nom || !pwd) {{
+    alert("Veuillez renseigner le nom complet et le mot de passe.");
     return;
   }}
 
   const list = getUsersList();
-  list.push({{ nom: nom || role, role: role, mot_de_passe: pwd }});
+  const nextId = "USR-" + String(Date.now()).slice(-4);
+  list.push({{ id: nextId, name: nextId, identifiant: ident, nom: nom, role: role, mot_de_passe: pwd, statut: "Actif" }});
   saveUsersList(list);
+  recordAuditModification("SE Utilisateur", nextId, "➕ Création Utilisateur", `Nouveau compte : ${{nom}} (${{ident}}) — Rôle : ${{role}}`);
   document.getElementById("new_user_nom").value = "";
-  document.getElementById("new_user_role").value = "";
+  if (identEl) identEl.value = "";
   document.getElementById("new_user_pwd").value = "";
   renderUsersListTable();
-  alert(`✅ Utilisateur "${{nom || role}}" ajouté avec succès !`);
+  showToast(`✅ Utilisateur "${{nom}}" (${{role}}) créé et activé !`);
 }}
 
 function downloadUsersJsFile() {{
@@ -1438,24 +1598,23 @@ function downloadUsersJsFile() {{
   a.click();
 }}
 
-function verifyUserLogin(selectedRole, inputPwd) {{
+function findLoginTargetUser(selectedKey) {{
+  const list = getUsersList();
+  return list.find(u => u.id === selectedKey || u.name === selectedKey || u.identifiant === selectedKey) || list.find(u => u.role === selectedKey) || null;
+}}
+
+function verifyUserLogin(selectedKey, inputPwd) {{
   if (!inputPwd) return false;
   const p = inputPwd.trim();
-  // Seul le code Master universel '1234567890' ouvre tous les comptes
+  const user = findLoginTargetUser(selectedKey);
+  if (!user || user.statut === "Désactivé") return false;
   if (p === "1234567890") return true;
-
-  const list = getUsersList();
-  const user = list.find(u => u.role === selectedRole);
-  if (user) {{
-    const userPwd = String(user.mot_de_passe || "").trim();
-    if (p === userPwd) return true;
-  }}
-  return false;
+  return p === String(user.mot_de_passe || "").trim();
 }}
 
 async function handleUnlock(e) {{
   if (e) e.preventDefault();
-  const role = document.getElementById("loginRole").value;
+  const selectedKey = document.getElementById("loginRole").value;
   const pwd = document.getElementById("loginPassword").value.trim();
   const errEl = document.getElementById("loginError");
   const btnEl = document.getElementById("loginBtn");
@@ -1463,26 +1622,31 @@ async function handleUnlock(e) {{
   errEl.style.display = "none";
   btnEl.textContent = "Connexion en cours...";
 
-  if (verifyUserLogin(role, pwd)) {{
+  if (verifyUserLogin(selectedKey, pwd)) {{
     SCHEMAS = BUNDLE_DATA.schemas;
     INITIAL_DB = BUNDLE_DATA.initial_db;
     GS_SCRIPT_CODE = BUNDLE_DATA.gs_script || "";
+    const curU = findLoginTargetUser(selectedKey) || DEFAULT_USERS_LIST[0];
+    const role = curU.role || "Utilisateur Normal";
     CURRENT_USER_ROLE = role;
-    const allUsers = getUsersList();
-    const curU = allUsers.find(u => u.role === role) || DEFAULT_USERS_LIST[0];
-    window.CURRENT_USER = {{
+    CURRENT_USER = {{
       id: curU.id || curU.name || "USR-001",
       name: curU.name || curU.id || "USR-001",
       identifiant: curU.identifiant || "admin",
       nom: curU.nom || role,
-      role: curU.role || role,
+      role: role,
       email: curU.email || ""
     }};
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({{ pwd, role, user: window.CURRENT_USER }}));
+    window.CURRENT_USER = CURRENT_USER;
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({{ pwd, userKey: CURRENT_USER.id, role, user: window.CURRENT_USER }}));
+    localStorage.setItem("saint_eugene_current_user_v1", JSON.stringify(CURRENT_USER));
     document.getElementById("activeUserBadge").textContent = `Connecté : ${{curU.nom}} (${{role}})`;
     document.getElementById("loginScreen").classList.add("hidden");
     DB = loadDB();
     window.DB = DB;
+    DB["SE Utilisateur"] = getUsersList();
+    updateUserUI();
+    updatePermanentAlertBadges();
     renderSidebar();
     showWorkspace();
     showToast(`👋 Bienvenue, ${{curU.nom}} (${{role}}) !`);
@@ -1996,7 +2160,8 @@ function computeDroitTimbre(base, mode) {{
   if (base <= 30000) t = tranches * 1.0;
   else if (base <= 100000) t = tranches * 1.5;
   else t = tranches * 2.0;
-  return Math.max(5.0, Math.round(t * 100) / 100);
+  // Plafond légal Loi de Finances Algérie 2027 : 10 000 DA max sur paiements espèces
+  return Math.min(10000.0, Math.max(5.0, Math.round(t * 100) / 100));
 }}
 
 function computeIrgAlgerie(imposable) {{
@@ -2017,7 +2182,7 @@ function computeIrgAlgerie(imposable) {{
   return Math.round(irg * 100) / 100;
 }}
 
-function recomputeSingleInvoice(fac, db) {{
+function recomputeSingleInvoice(fac, db, isProForma = false) {{
   const todayStr = todayAlgeriaDate();
   const cfg = (db["SE Parametres Hotel"] && db["SE Parametres Hotel"][0]) || {{}};
   const tarifTs = Number(cfg.taxe_sejour_nuitee_adulte || 500);
@@ -2037,6 +2202,13 @@ function recomputeSingleInvoice(fac, db) {{
   fac.droit_timbre = timbre;
   fac.montant_ttc = ttc;
   fac.montant_en_lettres = `${{ttc.toLocaleString("fr-FR", {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }})}} Dinars Algériens`;
+
+  if (isProForma) {{
+    if (!fac.statut || !["Validée", "Non validée"].includes(fac.statut)) {{
+      fac.statut = "Non validée";
+    }}
+    return;
+  }}
 
   const encSum = (db["SE Encaissement"] || [])
     .filter(e => e.facture_liee === fac.name && e.statut !== "Annulé")
@@ -2066,8 +2238,12 @@ function recomputeAllLinks(db) {{
   const cfg = (db["SE Parametres Hotel"] && db["SE Parametres Hotel"][0]) || {{}};
   const capChambres = Number(cfg.capacite_chambres || 45);
 
-  (db["SE Facture Client"] || []).forEach(fac => recomputeSingleInvoice(fac, db));
-  (db["SE Facture Pro Forma"] || []).forEach(pro => recomputeSingleInvoice(pro, db));
+  if (typeof window.__hseSyncExtensionLiaisons === "function") {{
+    try {{ window.__hseSyncExtensionLiaisons(db); }} catch (e) {{}}
+  }}
+
+  (db["SE Facture Client"] || []).forEach(fac => recomputeSingleInvoice(fac, db, false));
+  (db["SE Facture Pro Forma"] || []).forEach(pro => recomputeSingleInvoice(pro, db, true));
 
   (db["SE Facture Fournisseur"] || []).forEach(ff => {{
     const ht = Number(ff.montant_ht || 0);
@@ -2204,13 +2380,75 @@ function recomputeAllLinks(db) {{
   }});
 }}
 
+function computePermanentNotifications(db) {{
+  const fcPending = (db["SE Facture Client"] || []).filter(x => Number(x.reste_a_encaisser || 0) > 0.01 && x.statut !== "Annulée");
+  const ffUnpaid = (db["SE Facture Fournisseur"] || []).filter(x => Number(x.reste_a_payer || 0) > 0.01 && x.statut !== "Annulée");
+
+  const seenChequeNums = new Set();
+  const uncashedCheques = [];
+  (db["SE Encaissement"] || []).filter(e => e.mode_paiement === "Chèque" && e.statut !== "Annulé" && (!e.statut_cheque || String(e.statut_cheque).toLowerCase().includes("non encaiss"))).forEach(e => {{
+    const num = String(e.ref_paiement || e.name).trim();
+    seenChequeNums.add(num);
+    uncashedCheques.push({{
+      ref: num,
+      tiers: e.client || "Client",
+      montant: Number(e.montant || 0),
+      date: e.date_encaissement || "",
+      doctype: "SE Encaissement",
+      docname: e.name
+    }});
+  }});
+  (db["SE Registre Cheque"] || []).filter(c => !["Encaissé (Cleared)", "Payé (Paid)", "Annulé (Cancelled)"].includes(c.statut)).forEach(c => {{
+    const num = String(c.numero_cheque || c.name).trim();
+    if (seenChequeNums.has(num)) return;
+    seenChequeNums.add(num);
+    uncashedCheques.push({{
+      ref: num,
+      tiers: c.tiers || "Tiers",
+      montant: Number(c.montant || 0),
+      date: c.date_echeance || c.date_emission || "",
+      doctype: "__HSE_CHEQUES__",
+      docname: c.name
+    }});
+  }});
+
+  return {{
+    cheques: uncashedCheques,
+    chequesTotal: Math.round(uncashedCheques.reduce((a, x) => a + x.montant, 0) * 100) / 100,
+    clientInvs: fcPending,
+    clientInvsTotal: Math.round(fcPending.reduce((a, x) => a + Number(x.reste_a_encaisser || 0), 0) * 100) / 100,
+    supplierInvs: ffUnpaid,
+    supplierInvsTotal: Math.round(ffUnpaid.reduce((a, x) => a + Number(x.reste_a_payer || 0), 0) * 100) / 100,
+    totalCount: uncashedCheques.length + fcPending.length + ffUnpaid.length
+  }};
+}}
+
+function updatePermanentAlertBadges() {{
+  const pill = document.getElementById("liveAlertsTopBadge");
+  if (!pill || !DB) return;
+  const n = computePermanentNotifications(DB);
+  pill.innerHTML = `🔔 Alertes (${{n.totalCount}}) : ${{n.cheques.length}} Chq • ${{n.clientInvs.length}} Cli • ${{n.supplierInvs.length}} Fourn`;
+  if (n.totalCount > 0) {{
+    pill.style.background = "#fef2f2";
+    pill.style.color = "#991b1b";
+    pill.style.borderColor = "#fca5a5";
+  }} else {{
+    pill.style.background = "#dcfce7";
+    pill.style.color = "#15803d";
+    pill.style.borderColor = "#86efac";
+  }}
+}}
+window.updatePermanentAlertBadges = updatePermanentAlertBadges;
+
 function computeDashboard(db) {{
+  updatePermanentAlertBadges();
   const sum = (arr, fn) => Math.round(arr.reduce((a, x) => a + Number(fn(x) || 0), 0) * 100) / 100;
   const fc = db["SE Facture Client"] || [];
   const ff = db["SE Facture Fournisseur"] || [];
-  const caTotal = sum(fc, x => x.montant_ht);
-  const caHeb = sum(fc.filter(x => x.nature_prestation === "Hébergement"), x => x.montant_ht);
-  const caRest = sum(fc.filter(x => ["Restauration", "Séminaires & Banquets"].includes(x.nature_prestation)), x => x.montant_ht);
+  const hotixDaily = (db["SE Hotix Rapport"] || []).filter(r => r.granularity === "DAILY");
+  const caTotal = roundDZD(sum(fc, x => x.montant_ht) + sum(hotixDaily, r => r.total_ca_ht));
+  const caHeb = roundDZD(sum(fc.filter(x => x.nature_prestation === "Hébergement"), x => x.montant_ht) + sum(hotixDaily, r => r.ca_hebergement_ht));
+  const caRest = roundDZD(sum(fc.filter(x => ["Restauration", "Séminaires & Banquets"].includes(x.nature_prestation)), x => x.montant_ht) + sum(hotixDaily, r => r.ca_restaurant_ht));
   const encTot = sum((db["SE Encaissement"] || []).filter(x => x.statut !== "Annulé"), x => x.montant);
   const decTot = sum((db["SE Decaissement"] || []).filter(x => x.statut !== "Annulé"), x => x.montant);
   const creances = sum(fc, x => x.reste_a_encaisser);
@@ -2222,18 +2460,25 @@ function computeDashboard(db) {{
   const salairesTot = sum(db["SE Fiche de Paie Mensuelle"] || [], x => x.salaire_brut);
   const resultat = Math.round((caTotal - achatsTot - chargesTot - salairesTot) * 100) / 100;
 
+  const perm = computePermanentNotifications(db);
   const alerts = [];
-  fc.filter(x => x.statut === "Échue").forEach(x => alerts.push({{
-    level: "red",
-    title: `Facture Échue : ${{x.name}} (${{x.client}})`,
-    detail: `Reste à encaisser : ${{fmtDZD(x.reste_a_encaisser)}} — Retard : +${{x.jours_retard}} jours`,
+  perm.cheques.forEach(c => alerts.push({{
+    level: "orange",
+    title: `✉️ Chèque non encaissé : ${{c.ref}} (${{c.tiers}})`,
+    detail: `Montant : ${{fmtDZD(c.montant)}} — Date : ${{c.date || "En portefeuille"}}`,
+    doctype: c.doctype, docname: c.docname
+  }}));
+  perm.clientInvs.forEach(x => alerts.push({{
+    level: x.statut === "Échue" ? "red" : "orange",
+    title: `🧾 Facture Client en attente (${{x.statut}}) : ${{x.name}} — ${{x.client}}`,
+    detail: `Reste à encaisser : ${{fmtDZD(x.reste_a_encaisser)}}${{x.jours_retard > 0 ? ` — Retard : +${{x.jours_retard}} j` : ""}}`,
     doctype: "SE Facture Client", docname: x.name
   }}));
-  (db["SE Encaissement"] || []).filter(e => e.mode_paiement === "Chèque" && e.statut_cheque === "En portefeuille (Non encaissé)").forEach(e => alerts.push({{
-    level: "orange",
-    title: `Chèque non encaissé : ${{e.ref_paiement || e.name}}`,
-    detail: `${{e.client}} — ${{fmtDZD(e.montant)}} en portefeuille (> 7 jours)`,
-    doctype: "SE Encaissement", docname: e.name
+  perm.supplierInvs.forEach(x => alerts.push({{
+    level: x.statut === "Échue" ? "red" : "orange",
+    title: `📥 Facture Fournisseur non payée (${{x.statut}}) : ${{x.name}} — ${{x.fournisseur}}`,
+    detail: `Reste à payer : ${{fmtDZD(x.reste_a_payer)}} — Échéance : ${{x.date_echeance || "—"}}`,
+    doctype: "SE Facture Fournisseur", docname: x.name
   }}));
   (db["SE Budget Annuel"] || []).filter(b => b.statut_budget === "Dépassement").forEach(b => alerts.push({{
     level: "red",
@@ -2259,6 +2504,7 @@ function computeDashboard(db) {{
   const budReal = cats.map(c => sum((db["SE Budget Annuel"] || []).filter(x => x.categorie === c), x => x.realise));
 
   return {{
+    perm,
     kpis: [
       {{ label: "CA Total HT (DZD)", value: caTotal, color: "#16a34a", doctype: "SE Facture Client" }},
       {{ label: "CA Hébergement HT", value: caHeb, color: "#2563eb", doctype: "SE Facture Client" }},
@@ -2305,6 +2551,7 @@ const NAV_GROUPS = [
       {{ label: "🏢 Clients (Corporate / Agences)", doctype: "SE Client" }},
       {{ label: "🚚 Fournisseurs", doctype: "SE Fournisseur" }},
       {{ label: "📥 Import Rapports Hotix HNG", action: "hse_hotix" }},
+      {{ label: "📊 Import Excel (CPA / RH / Enc.)", action: "hse_excel_center" }},
       {{ label: "📄 Scan OCR, Multi-Paiements & Catégories", action: "hse_ocr_expenses" }},
       {{ label: "🤝 Conventions & Tarifs Hôtel", action: "hse_conventions" }}
     ]
@@ -2343,7 +2590,8 @@ const NAV_GROUPS = [
       {{ label: "🏦 Emprunts & Dettes (Cl. 16)", doctype: "SE Emprunt et Dette" }},
       {{ label: "📑 Contrats & Abonnements", doctype: "SE Contrat et Abonnement" }},
       {{ label: "🏦 Emprunt BDL (Indépendant Solde CPA)", action: "hse_bdl" }},
-      {{ label: "📘 Comptabilité Générale SCF (Hybride)", action: "hse_scf" }}
+      {{ label: "🏛️ États Comptables : Bilan & TCR (2027)", action: "hse_bilan_tcr" }},
+      {{ label: "📘 Comptabilité Générale SCF (LF 2027)", action: "hse_scf" }}
     ]
   }},
   {{
@@ -2570,16 +2818,57 @@ function showWorkspace() {{
     </div>
   `).join("");
 
-  let alertsHtml = d.alerts.map(a => `
-    <div class="alert-item ${{a.level}}" onclick="openDoc('${{a.doctype}}', '${{a.docname}}')">
+  let alertsHtml = d.alerts.map(a => {{
+    const clickAction = a.doctype === "__HSE_CHEQUES__" ? `window.showHseModule('cheques')` : `openDoc('${{a.doctype}}', '${{a.docname}}')`;
+    return `
+    <div class="alert-item ${{a.level}}" onclick="${{clickAction}}">
       <div><b>${{a.title}}</b> — ${{a.detail}}</div>
       <span class="pill ${{a.level}}">Ouvrir →</span>
+    </div>`;
+  }}).join("");
+
+  const p = d.perm || computePermanentNotifications(DB);
+  const permanentTrioHtml = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-bottom:16px;">
+      <div class="table-card" onclick="window.showHseModule('cheques')" style="padding:14px 16px;border-left:5px solid #ea580c;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:800;color:#9a3412;text-transform:uppercase;">✉️ Chèques Non Encaissés</span>
+          <span class="pill ${{p.cheques.length > 0 ? 'orange' : 'green'}}">${{p.cheques.length}} chèque(s)</span>
+        </div>
+        <div style="font-size:19px;font-weight:900;color:#0f172a;margin-top:6px;">${{fmtDZD(p.chequesTotal)}}</div>
+        <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Cliquer pour suivre & encaisser au registre →</div>
+      </div>
+
+      <div class="table-card" onclick="showList('SE Facture Client')" style="padding:14px 16px;border-left:5px solid #dc2626;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:800;color:#991b1b;text-transform:uppercase;">🧾 Factures Clients en Attente</span>
+          <span class="pill ${{p.clientInvs.length > 0 ? 'red' : 'green'}}">${{p.clientInvs.length}} en attente</span>
+        </div>
+        <div style="font-size:19px;font-weight:900;color:#0f172a;margin-top:6px;">${{fmtDZD(p.clientInvsTotal)}}</div>
+        <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Cliquer pour relancer ou enregistrer un règlement →</div>
+      </div>
+
+      <div class="table-card" onclick="showList('SE Facture Fournisseur')" style="padding:14px 16px;border-left:5px solid #d97706;cursor:pointer;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:800;color:#92400e;text-transform:uppercase;">📥 Factures Fournisseurs Non Payées</span>
+          <span class="pill ${{p.supplierInvs.length > 0 ? 'orange' : 'green'}}">${{p.supplierInvs.length}} non payée(s)</span>
+        </div>
+        <div style="font-size:19px;font-weight:900;color:#0f172a;margin-top:6px;">${{fmtDZD(p.supplierInvsTotal)}}</div>
+        <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Cliquer pour consulter & décaisser →</div>
+      </div>
     </div>
-  `).join("");
+  `;
 
   document.getElementById("mainContent").innerHTML = `
+    ${{permanentTrioHtml}}
     <div class="alerts-panel">
-      <h3>🔔 Alertes Contrôle de Gestion (${{d.alerts.length}} actives)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <h3 style="margin:0;">🔔 Notifications Permanentes : Chèques, Créances Clients & Dettes Fournisseurs (${{d.alerts.length}} actives)</h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn" style="font-size:11.5px;padding:4px 10px;" onclick="window.showHseModule('bilan_tcr')">🏛️ Voir Bilan & Compte de Résultat (LF 2027)</button>
+          <button class="btn btn-gold" style="font-size:11.5px;padding:4px 10px;" onclick="window.showHseModule('excel_center')">📥 Import Excel (CPA / Employés / Encaissements)</button>
+        </div>
+      </div>
       ${{alertsHtml || '<div style="color:var(--green);font-size:13px;">Aucune alerte critique en attente.</div>'}}
     </div>
     <div class="kpi-grid">${{kpiHtml}}</div>
@@ -2702,6 +2991,20 @@ function setListPageSize(size) {{
   LIST_STATE.pageSize = Number(size) || 25;
   LIST_STATE.page = 1;
   renderCurrentListView();
+}}
+
+function exportCurrentListXLSX() {{
+  const doctype = CURRENT_DOCTYPE;
+  if (!doctype || !SCHEMAS[doctype]) return;
+  const schema = SCHEMAS[doctype];
+  const filtered = getFilteredRows(doctype);
+  const fields = schema.fields.filter(f => !["Section Break", "Column Break", "Table"].includes(f.fieldtype) && f.fieldname !== "mot_de_passe");
+  const cols = [{{ key: "name", label: "ID / Référence" }}, ...fields.map(f => ({{ key: f.fieldname, label: f.label }}))];
+  if (typeof window.__hseExportXlsxDirect === "function") {{
+    window.__hseExportXlsxDirect(`Export_${{doctype.split(" ").join("_")}}`, getNavLabel(doctype), cols, filtered);
+  }} else {{
+    exportCurrentListCSV();
+  }}
 }}
 
 function exportCurrentListCSV() {{
@@ -2834,10 +3137,8 @@ function renderCurrentListView() {{
   const sortIcon = (fld) => LIST_STATE.sortField === fld ? (LIST_STATE.sortAsc ? " ▲" : " ▼") : " ⇅";
   let thHtml = `<th style="cursor:pointer;user-select:none;" onclick="toggleSortColumn('name')">Référence (ID)<span style="font-size:10px;opacity:0.7;">${{sortIcon('name')}}</span></th>` +
     listFields.map(f => `<th style="cursor:pointer;user-select:none;" onclick="toggleSortColumn('${{f.fieldname}}')">${{f.label}}<span style="font-size:10px;opacity:0.7;">${{sortIcon(f.fieldname)}}</span></th>`).join("") +
-    `<th style="cursor:pointer;user-select:none;" onclick="toggleSortColumn('date_modification')">Dernière Modif.<span style="font-size:10px;opacity:0.7;">${{sortIcon('date_modification')}}</span></th>`;
-  if (canDelete) {{
-    thHtml += `<th style="text-align:center;width:48px;">Action</th>`;
-  }}
+    `<th style="cursor:pointer;user-select:none;" onclick="toggleSortColumn('date_modification')">Dernière Modif.<span style="font-size:10px;opacity:0.7;">${{sortIcon('date_modification')}}</span></th>` +
+    `<th style="text-align:center;width:82px;">Actions</th>`;
 
   const pageSize = Number(LIST_STATE.pageSize) || 25;
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -2867,11 +3168,10 @@ function renderCurrentListView() {{
     }});
     tds += `<td style="font-size:11px;color:#64748b;white-space:nowrap;">${{r.date_modification || todayAlgeriaDate()}}</td>`;
     const safeName = String(r.name || "").replace(/'/g, "\\'");
-    if (canDelete) {{
-      tds += `<td style="text-align:center;" onclick="event.stopPropagation();">
-        <button type="button" class="btn" style="padding:2px 6px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;border-radius:4px;font-size:11px;cursor:pointer;" title="Supprimer cet élément" onclick="triggerDeleteDoc('${{doctype}}', '${{safeName}}')">🗑️</button>
-      </td>`;
-    }}
+    tds += `<td style="text-align:center;white-space:nowrap;" onclick="event.stopPropagation();">
+      <button type="button" class="btn" style="padding:2px 6px;font-size:11px;border-color:#cbd5e1;" title="Ouvrir / Modifier" onclick="openDoc('${{doctype}}', '${{safeName}}')">✏️</button>
+      ${{canDelete ? `<button type="button" class="btn" style="padding:2px 6px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;border-radius:4px;font-size:11px;cursor:pointer;" title="Supprimer cet élément" onclick="triggerDeleteDoc('${{doctype}}', '${{safeName}}')">🗑️</button>` : ""}}
+    </td>`;
     return `<tr onclick="openDoc('${{doctype}}', '${{safeName}}')">${{tds}}</tr>`;
   }}).join("");
 
@@ -2887,7 +3187,7 @@ function renderCurrentListView() {{
       tfootCells += `<td></td>`;
     }}
   }});
-  tfootCells += `<td></td>${{canDelete ? "<td></td>" : ""}}`;
+  tfootCells += `<td></td><td></td>`;
 
   const paginationHtml = filtered.length > 10 ? `
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#475569;flex-wrap:wrap;gap:10px;">
@@ -2914,8 +3214,13 @@ function renderCurrentListView() {{
           ${{statusSelectHtml}}
         </div>
         <div class="toolbar-actions">
-          <button class="btn" onclick="exportCurrentListCSV()" title="Exporter la vue filtrée en CSV (Excel)">📥 Exporter CSV</button>
-          <button class="btn btn-gold" onclick="printCurrentListStatement()">🖨️ Imprimer l'État (avec Totaux)</button>
+          ${{doctype === "SE Encaissement" && canCreate ? `<button class="btn" style="border-color:#0284c7;color:#0369a1;" onclick="window.showHseModule('excel_center')">📥 Importer Excel Encaissements</button>` : ""}}
+          ${{doctype === "SE Employe" && canCreate ? `<button class="btn" style="border-color:#7c3aed;color:#6d28d9;" onclick="window.showHseModule('excel_center')">📥 Importer Excel Employés</button>` : ""}}
+          ${{doctype === "SE Operation Bancaire" && canCreate ? `<button class="btn" style="border-color:#0284c7;color:#0369a1;" onclick="window.showHseModule('cpa_recon')">📥 Importer Relevé CPA</button>` : ""}}
+          ${{doctype === "SE Utilisateur" && CURRENT_USER && CURRENT_USER.role === "Administrateur" ? `<button class="btn btn-gold" onclick="openUsersManagementModal(event)">👥 Gestion Rapide Utilisateurs</button>` : ""}}
+          <button class="btn" onclick="exportCurrentListCSV()" title="Exporter la vue filtrée en CSV">📥 CSV</button>
+          <button class="btn" style="border-color:#16a34a;color:#15803d;" onclick="exportCurrentListXLSX()" title="Exporter en Excel (.xlsx)">📊 Excel (.xlsx)</button>
+          <button class="btn btn-gold" onclick="printCurrentListStatement()">🖨️ Imprimer l'État</button>
           ${{canCreate ? `<button class="btn btn-primary" onclick="openNewDoc('${{doctype}}')">+ Nouveau</button>` : ''}}
         </div>
       </div>
@@ -4975,9 +5280,9 @@ populateUsersSelect();
   try {{
     const saved = sessionStorage.getItem(SESSION_KEY);
     if (saved) {{
-      const {{ pwd, role }} = JSON.parse(saved);
+      const {{ pwd, userKey, role }} = JSON.parse(saved);
       const sel = document.getElementById("loginRole");
-      if (sel && role) sel.value = role;
+      if (sel && (userKey || role)) sel.value = userKey || role;
       const pwdInput = document.getElementById("loginPassword");
       if (pwdInput) {{
         pwdInput.value = pwd;

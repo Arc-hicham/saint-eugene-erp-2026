@@ -192,3 +192,82 @@ def test_cash_register_sessions_cpa_deposit_and_closing_variance(isolated_erp):
         )
         assert closed["status"] == "CLOSED"
         assert closed["cash_difference"] == -500.0
+
+
+def test_hotix_hng_2998_feuille_situation_synthetique_exact_model():
+    from integrations.hotix_parser import _parse_hotix_feuille_situation_pdf
+
+    sample_hotix_2998 = """*** Utilisateur: ALI BAKIR HICHAM *** P. Travail: COMPTABILITE *** 1 / 2 ***
+HNG.FRONT HOTEL SAINT EUGENE Version: 2.9.9.8
+Feuille Situation Synthétique
+25 décembre 2026
+Détails
+Type Libellé Jour Mois Année
+Statistiques
+Occupées 15 349 5789
+Capacité Chambre 45 1125 16155
+Taux Occupation 33.30 31.00 35.80
+Nombre Client(s) 39 667 12252
+Rev. Prix Moy. Chambre 18\u202f640.00 15\u202f532.87 15\u202f020.18
+Ventilation C.A
+HEBERGEMENT 279\u202f600.00 5\u202f420\u202f970.00 86\u202f951\u202f850.82
+PETIT DEJEUNER 60\u202f000.00 991\u202f500.00 17\u202f194\u202f350.00
+LE CAPITOLE
+DEJEUNER 700.00 275\u202f920.00 1\u202f512\u202f570.00
+LE CAPITOLE DINER 1\u202f750.00 496\u202f950.00 5\u202f296\u202f396.00
+MARCEL CERDAN
+SOIR 0 1\u202f450.00 21\u202f000.00
+MARCEL CERDAN
+MATIN 0 0 10\u202f700.00
+PAUSE CAFE 0 102\u202f000.00 352\u202f400.00
+LOCATION SALLE 0 90\u202f000.00 180\u202f000.00
+BLANCHISSERIE 0 11\u202f100.00 144\u202f450.00
+VENTE DIVERSES 0 600.00 263\u202f800.00
+NAVETTE 0 8\u202f000.00 293\u202f000.00
+Total Ventilation C.A 342050 7398490 112\u202f220\u202f516.82
+H.C.A
+COMMISION RAHI
+HAKMA 2\u202f000.00 137\u202f000.00 2\u202f932\u202f400.00
+TAXE DE SEJOUR 22\u202f000.00 334\u202f500.00 6\u202f339\u202f600.00
+DROIT DE TIMBRE 0 0 13\u202f686.00
+Total H.C.A 24000 471500 9285686
+Reglements
+Encaissements
+Espèces -167\u202f700.00 -6\u202f543\u202f090.00 -98\u202f579\u202f749.00
+VIREMENT 0 -1\u202f056\u202f098.80 -10\u202f560\u202f885.50
+Master Card 0 -40\u202f350.00 -60\u202f150.00
+Visa -34\u202f250.00 -120\u202f400.00 -4\u202f217\u202f653.17
+CIB 0 -307\u202f000.00 -4\u202f318\u202f250.00
+Chèque 0 0 -1\u202f296\u202f300.21
+Total Reglements
+Encaissements -201950 -8\u202f066\u202f938.80 -119\u202f032\u202f987.88
+Balance
+Type Montant
+Débiteur 2\u202f761\u202f100.00
+Permanente -623\u202f400.00
+Acompte -18\u202f900.00
+Résident 119\u202f350.00
+Total 2\u202f238\u202f150.00
+"""
+    rows = _parse_hotix_feuille_situation_pdf(sample_hotix_2998, "ALL")
+    assert len(rows) == 3
+    daily, monthly, annual = rows[0], rows[1], rows[2]
+
+    assert daily["period_granularity"] == "DAILY" and daily["period_key"] == "2026-12-25"
+    assert daily["occupied_rooms"] == 15 and daily["available_rooms"] == 45 and daily["occupancy_rate"] == 33.3
+    assert daily["accommodation_revenue_ht"] == 279600.0
+    assert daily["restaurant_revenue_ht"] == 62450.0
+    assert daily["total_revenue_ht"] == 342050.0
+    assert daily["tourist_tax"] == 22000.0
+    assert daily["cash_collections"] == 167700.0 and daily["cib_card_collections"] == 34250.0
+    assert daily["total_collections"] == 201950.0
+
+    assert monthly["period_granularity"] == "MONTHLY" and monthly["period_key"] == "2026-12"
+    assert monthly["occupied_rooms"] == 349 and monthly["total_revenue_ht"] == 7398490.0
+    assert monthly["total_collections"] == 8066938.8
+
+    assert annual["period_granularity"] == "ANNUAL" and annual["period_key"] == "2026"
+    assert annual["occupied_rooms"] == 5789 and annual["total_revenue_ht"] == 112220516.82
+    assert annual["total_collections"] == 119032987.88
+    assert annual["outlet_breakdown"]["balance_total"] == 2238150.0
+

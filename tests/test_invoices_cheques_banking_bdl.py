@@ -302,3 +302,42 @@ def test_bdl_loan_independence_from_cpa_and_anti_double_counting(isolated_erp):
         assert round(cpa_after_1 - cpa_after_2, 2) == inst2["scheduled_amount"]
         rep2 = [r for r in loan_after_2["repayments"] if r["instalment_id"] == inst2["id"]][0]
         assert rep2["bank_transaction_id"] is not None and rep2["cash_operation_id"] is None
+
+
+def test_cpa_ebanking_tsv_xls_statement_parser_and_cheque_extraction():
+    from integrations.bank_statement_parser import parse_bank_statement
+
+    cpa_tsv_xls = (
+        "Date d'édition\t26-12-2026\t\t\t\t\t\n"
+        "Banque\tCrédit Populaire d'Algérie \t\t\t\t\t\n"
+        "Agence\tAGENCE BAB EL OUED\t\t\t\t\t\n"
+        "RIB\t'00400175400026109062'\t\t\t\t\t\n"
+        "Solde initial\t2 882 931,86\t\t\t\t\t\n"
+        "Solde au\t01-12-2026\t\t\t\t\t\n"
+        "Solde final\t2 787 967,36\t\t\t\t\t\n"
+        "Solde au\t24-12-2026\t\t\t\t\t\n"
+        "\t\t\t\t\t\t\n"
+        "Date d'opération\tRéférence de l'opération\tOpérations\tDate de Valeur\tDébit\tCrédit\tSolde\n"
+        "24-12-2026\t00175-000040\tOUV DOMICI16022620264CT00003DZ\t20-12-2026\t3 570,00\t\t2787967.36\n"
+        "24-12-2026\t00175-052296\tVRT. RECU HOTEL IDH OUBELLIL K\t26-12-2026\t\t150 900,00\t2791537.36\n"
+        "23-12-2026\t00175-057788\tPAIEMENT CHQ NUM  8967537\t22-12-2026\t270 515,10\t\t2640637.36\n"
+        "23-12-2026\t00175-057788\tPERCEP.COM SUR PAIEMENTS CHQ\t22-12-2026\t59,50\t\t2911152.46\n"
+        "23-12-2026\t00027-041998\tP TPE 588000 221226 TP261222\t22-12-2026\t\t22 900,00\t2911211.96\n"
+        "23-12-2026\t00027-055988\tTVA 588000 221226 TP261222\t22-12-2026\t10,88\t\t2714226.46\n"
+        "06-12-2026\t00175-000155\tVRT. ORD. REG SLR NOV 2026\t05-12-2026\t547 333,33\t\t2997553.43\n"
+        "\t\tTotal\t-2 606 063,30\t2 511 098,80\t\t\n"
+    ).encode("cp1252")
+
+    fmt, rows = parse_bank_statement("relevier_bancair.xls", cpa_tsv_xls)
+    assert fmt == "XLS"
+    assert len(rows) == 7  # Bottom 'Total' summary row MUST be skipped
+    by_desc = {r["description"]: r for r in rows}
+    assert by_desc["OUV DOMICI16022620264CT00003DZ"]["suggested_class"] == "BANK_CHARGE"
+    assert by_desc["VRT. RECU HOTEL IDH OUBELLIL K"]["suggested_class"] == "CUSTOMER_TRANSFER"
+    assert by_desc["PAIEMENT CHQ NUM  8967537"]["suggested_class"] == "CHEQUE_PAYMENT"
+    assert by_desc["PAIEMENT CHQ NUM  8967537"]["cheque_no"] == "8967537"
+    assert by_desc["PERCEP.COM SUR PAIEMENTS CHQ"]["suggested_class"] == "BANK_COMMISSION"
+    assert by_desc["P TPE 588000 221226 TP261222"]["suggested_class"] == "TPE_CIB_RECEIPT"
+    assert by_desc["TVA 588000 221226 TP261222"]["suggested_class"] == "VAT_ON_COMMISSION"
+    assert by_desc["VRT. ORD. REG SLR NOV 2026"]["suggested_class"] == "PAYROLL_TRANSFER"
+

@@ -55,7 +55,7 @@ DEFAULT_SETTINGS = {
     "taux_tva_standard_defaut": 19.0,
     "taxe_sejour_nuitee_adulte": 500.0,
     "activer_droit_timbre_especes": 1,
-    "plafond_droit_timbre": 0.0,
+    "plafond_droit_timbre": 10000.0,
     "seuil_tresorerie_critique": 2500000.0,
     "delai_alerte_cheque_jours": 7,
     "delai_alerte_contrat_jours": 30,
@@ -83,7 +83,7 @@ def compute_droit_timbre_algerie(
     montant_base: float,
     mode_paiement: str,
     activer: int | bool = 1,
-    plafond: float = 0.0,
+    plafond: float = 10000.0,
 ) -> float:
     """
     Calcule le Droit de Timbre algérien applicable exclusivement aux règlements en Espèces :

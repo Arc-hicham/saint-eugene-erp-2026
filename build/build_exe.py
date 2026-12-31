@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Reproducible PyInstaller Windows Executable Builder for HSE ERP (Hôtel Saint Eugène).
-Builds `release/HSE_ERP/HSE_ERP.exe` bundling all modular Python packages, SQL migrations,
-trilingual localization, modular frontend, reusable UI components, official logo & .ico icon,
+Reproducible PyInstaller Windows Executable Builder for HSE ERP (Hôtel Saint Eugène 4★).
+Builds `release/Gestion Hotel Saint Eugene/Gestion Hotel Saint Eugene.exe` bundling all modular Python
+packages, SQL migrations, trilingual localization, frontend extensions, official logo & .ico icon,
 and historical `saint_eugene_2026_data.json` seed file.
 """
 from __future__ import annotations
@@ -16,11 +16,13 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = ROOT / "release"
 WORK_DIR = ROOT / "build" / "pyinstaller_work"
 SPEC_DIR = ROOT / "build"
+APP_EXE_NAME = "Gestion Hotel Saint Eugene"
 
 
 def build() -> int:
-    if (DIST_DIR / "HSE_ERP").exists():
-        shutil.rmtree(DIST_DIR / "HSE_ERP")
+    target_folder = DIST_DIR / APP_EXE_NAME
+    if target_folder.exists():
+        shutil.rmtree(target_folder)
     if WORK_DIR.exists():
         shutil.rmtree(WORK_DIR)
 
@@ -100,7 +102,7 @@ def build() -> int:
         "--onedir",
         "--windowed",
         "--name",
-        "HSE_ERP",
+        APP_EXE_NAME,
         "--icon",
         str(ROOT / "assets" / "hse_erp.ico"),
         "--distpath",
@@ -123,12 +125,12 @@ def build() -> int:
 
     cmd.append(str(ROOT / "application" / "main.py"))
 
-    print("Building HSE_ERP.exe via PyInstaller...")
+    print(f"Building '{APP_EXE_NAME}.exe' via PyInstaller...")
     proc = subprocess.run(cmd, cwd=str(ROOT))
     if proc.returncode != 0:
         return proc.returncode
 
-    exe_path = DIST_DIR / "HSE_ERP" / "HSE_ERP.exe"
+    exe_path = target_folder / f"{APP_EXE_NAME}.exe"
     if not exe_path.exists():
         raise FileNotFoundError(f"Build failed: {exe_path} not found")
     print(f"SUCCESS: Windows executable built at {exe_path} ({exe_path.stat().st_size:,} bytes)")
