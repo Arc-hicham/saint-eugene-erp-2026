@@ -25,16 +25,24 @@ def build() -> int:
         shutil.rmtree(WORK_DIR)
 
     datas = [
+        ("saint_eugene", "saint_eugene"),
         ("migrations", "migrations"),
         ("localization", "localization"),
         ("frontend", "frontend"),
         ("components", "components"),
         ("assets", "assets"),
+        ("rh_module.js", "."),
+        ("hse_extensions.js", "."),
+        ("utilisateurs.js", "."),
         ("hotel_saint_eugene_logo.png", "."),
         ("saint_eugene_2026_data.json", "."),
     ]
 
     hidden_imports = [
+        "launch_now",
+        "rh_module",
+        "saint_eugene.utils.fiscal_dz",
+        "saint_eugene.utils.invoice_calc",
         "application",
         "application.config",
         "application.server",

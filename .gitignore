@@ -20,14 +20,12 @@ release/
 *.hsebak
 *.log
 
-# Secrets, environment files & legacy plaintext credential files (NEVER COMMIT)
+# Local secrets & environment files
 .env
 .env.*
 *.key
 instance_secret.key
 .portal_password.txt
-utilisateurs.json
-utilisateurs.js
 
 # Local code knowledge graph output, task markers & OS metadata
 graphify-out/

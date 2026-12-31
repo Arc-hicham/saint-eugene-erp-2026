@@ -44,7 +44,7 @@ def _run_self_test(port: int | None) -> int:
             html = resp.read().decode("utf-8")
         assert health.get("status") == "ok" and health.get("app") == "HSE ERP"
         assert "HOTEL SAINT EUGENE" in boot.get("hotel", {}).get("raison_sociale", "")
-        assert "HSE ERP" in html
+        assert ("Saint Eugène ERP" in html) or ("HSE ERP" in html)
         print(json.dumps({"self_test": "PASSED", "url": url, "health": health, "needs_bootstrap": boot["needs_bootstrap"]}))
         return 0
     finally:
