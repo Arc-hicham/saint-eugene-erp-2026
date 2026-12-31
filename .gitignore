@@ -1,15 +1,36 @@
-# Byte-compiled / cache Python
+# Python bytecode, virtual environments & test caches
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
-dist/
-build/
+.venv/
+.pytest_cache/
 
-# Données locales temporaires
+# PyInstaller build artifacts & packaged Windows binaries
+dist/
+build/pyinstaller_work/
+build/*.spec
+release/
+
+# Local runtime databases, WAL files, logs & encrypted backups
 *.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.hsebak
 *.log
+
+# Secrets, environment files & legacy plaintext credential files (NEVER COMMIT)
+.env
+.env.*
+*.key
+instance_secret.key
+.portal_password.txt
+utilisateurs.json
+utilisateurs.js
+
+# Local code knowledge graph output, task markers & OS metadata
+graphify-out/
+.hse_erp_phase1_complete
 .DS_Store
 Thumbs.db
-
-.portal_password.txt

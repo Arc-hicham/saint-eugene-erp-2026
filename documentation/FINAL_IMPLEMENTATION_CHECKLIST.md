@@ -1,0 +1,21 @@
+# FINAL IMPLEMENTATION CHECKLIST — HSE ERP (PHASE 1)
+
+| # | Master Prompt Requirement | Deliverable / Verification Evidence | Status |
+|---|---|---|---|
+| 1 | Project identity strictly **HSE ERP** (Hôtel Saint Eugène 4★); zero reference/import from PAIDZ | Verified across all modules, configs, UI, and SQLite migrations | ✅ Complete |
+| 2 | Audit & design documentation before/during upgrade | `PROJECT_AUDIT.md`, `CURRENT_ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md`, `SECURITY_AUDIT.md`, `DATABASE_RELATIONSHIPS.md`, `CHANGELOG.md` | ✅ Complete |
+| 3 | Hotix HNG boundary (no reservation system) + Excel/CSV/PDF import, preview, manual edit, duplicate guard, file archive, strict `DAILY`/`MONTHLY`/`ANNUAL` & revenue/collection separation | `integrations/hotix_parser.py`, `modules/hotix/service.py`, `tests/test_hotix_and_cash.py` | ✅ Complete |
+| 4 | Central Cash Register (`Caisse Centrale`) with cashier sessions, receipts, expenses, CPA deposits, physical count & mandatory variance explanation | `modules/cash/service.py`, `tests/test_hotix_and_cash.py` | ✅ Complete |
+| 5 | Invoices, Proforma status toggle, room categories & multi-line observations, Scan/OCR, attachments, multi-payments across payment methods, and 15+ configurable soft-deactivatable expense categories | `integrations/document_ocr.py`, `modules/invoices_expenses/service.py`, `tests/test_invoices_cheques_banking_bdl.py` | ✅ Complete |
+| 6 | CPA Banking & statement import (`XLSX`/`CSV`/`PDF`), 10-class auto-classification, intelligent multi-criteria reconciliation (never auto-confirmed) | `integrations/bank_statement_parser.py`, `modules/banking/service.py`, `tests/test_invoices_cheques_banking_bdl.py` | ✅ Complete |
+| 7 | Cheque Management (incoming/outgoing, 8 statuses, due-date alerts, CPA settlement sync) | `modules/cheques/service.py`, `tests/test_invoices_cheques_banking_bdl.py` | ✅ Complete |
+| 8 | Independent BDL Loan Management (amortization schedule, `CASH_DEPOSIT` vs `CPA_TRANSFER` anti-double-counting, independent of CPA balance) | `modules/bdl_loan/service.py`, `tests/test_invoices_cheques_banking_bdl.py` | ✅ Complete |
+| 9 | Hotel Conventions (Accommodation conventions + Service conventions + partner revenue analytics) | `modules/conventions/service.py`, `tests/test_conventions_payroll_accounting.py` | ✅ Complete |
+| 10 | HR & Date-Effective Algerian Payroll (CNAS 9%/26%, progressive IRG, target-net numeric solver, manual validation, SCF Payroll proposals) | `modules/hr_payroll/service.py`, `tests/test_conventions_payroll_accounting.py` | ✅ Complete |
+| 11 | Hybrid General Accounting SCF (6 journals, balanced-entry enforcement, proposals, immutable `POSTED` entries, reversal `Extourne`, Ledger, Trial Balance, G50, Period Locking/Reopening) | `modules/accounting/service.py`, `tests/test_conventions_payroll_accounting.py` | ✅ Complete |
+| 12 | 16-KPI Executive Dashboard + Universal DataTable filters, search, sort, pagination, detail modal, A4 print, CSV/Excel/PDF exports | `modules/reporting/service.py`, `services/export_service.py`, `components/data_table.js` | ✅ Complete |
+| 13 | Security Architecture (PBKDF2-HMAC-SHA256, lockout, session expiry, 5-role RBAC, append-only SHA-256 hash-chained `audit_logs`, Fernet AES+HMAC `.hsebak` backups & pre-restore safety backup, zero hardcoded secrets) | `security/`, `services/backup_service.py`, `tests/test_security_exports_backup_api.py` | ✅ Complete |
+| 14 | Trilingual UI (`FR`, `AR` with RTL, `EN`) + Light & Dark themes + clean A4 single-line header printing | `localization/`, `frontend/index.html`, `frontend/css/hse_erp.css`, `frontend/js/` | ✅ Complete |
+| 15 | Modular source code organization + `README.md`, `DEVELOPER_GUIDE.md`, `INSTALLATION_MANUAL.md`, `KNOWN_LIMITATIONS.md`, `TEST_REPORT.md` | 18 clean directories, zero monolithic business files | ✅ Complete |
+| 16 | Standalone Windows executable (`release/HSE_ERP/HSE_ERP.exe`) verified in clean isolated directory outside repo | `build/build_exe.py`, `release/HSE_ERP/HSE_ERP.exe`, `documentation/TEST_REPORT.md` | ✅ Complete |
+| 17 | Phase 1 boundary respected (no premature Phase 2 Hybrid Portable Server / SSD migration / public remote sync) | Architecture cleanly decoupled via `HSE_DATA_DIR` & REST API for Phase 2 | ✅ Complete |

@@ -7,8 +7,8 @@ set -euo pipefail
 
 BENCH_DIR="${HOME}/frappe-bench-se"
 SITE_NAME="sainteugene.localhost"
-ADMIN_PASS="${ADMIN_PASS:-SaintEugene2026!}"
-DB_ROOT_PASS="${DB_ROOT_PASS:-root}"
+ADMIN_PASS="${ADMIN_PASS:?Set ADMIN_PASS environment variable before running}"
+DB_ROOT_PASS="${DB_ROOT_PASS:?Set DB_ROOT_PASS environment variable before running}"
 APP_SRC_PATH="${1:-$(pwd)}"
 
 echo "=== [1/6] Initialisation du Bench Frappe v15 ==="

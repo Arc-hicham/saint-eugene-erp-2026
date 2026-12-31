@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSE ERP — Hôtel Saint Eugène 4★</title>
+  <link rel="icon" href="/assets/hse_erp.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="/css/hse_erp.css" />
+</head>
+<body>
+  <!-- Toast notification container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Reusable Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Détails</h3>
+        <button type="button" id="modal-close-btn" class="btn-icon" aria-label="Fermer">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Printable A4 Document Area (hidden on screen unless printing an invoice/report) -->
+  <div id="a4-print-sheet" class="a4-print-sheet hidden"></div>
+
+  <!-- Authentication & First-Run Bootstrap Screen -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/assets/hotel_saint_eugene_logo.png" alt="Hôtel Saint Eugène 4★" class="auth-logo" />
+        <div>
+          <h1 data-i18n="app_title">HSE ERP — Hôtel Saint Eugène 4★</h1>
+          <p class="muted" data-i18n="app_subtitle">Système Intégré de Gestion Financière, Comptable (SCF) et Administrative</p>
+        </div>
+      </div>
+
+      <div class="auth-toolbar">
+        <div class="lang-group">
+          <button type="button" class="btn btn-sm lang-btn active" data-lang="fr">FR</button>
+          <button type="button" class="btn btn-sm lang-btn" data-lang="ar">العربية</button>
+          <button type="button" class="btn btn-sm lang-btn" data-lang="en">EN</button>
+        </div>
+        <button type="button" id="auth-theme-btn" class="btn btn-sm" data-i18n="theme_toggle">Thème Clair / Sombre</button>
+      </div>
+
+      <!-- First-Run Administrator Bootstrap Form -->
+      <form id="bootstrap-form" class="auth-form hidden" autocomplete="off">
+        <div class="alert alert-warning">
+          <strong data-i18n="setup_admin_title">Initialisation Première Utilisation — Compte Administrateur</strong>
+          <p class="small">Aucun mot de passe par défaut n'est codé en dur. Créez le compte Administrateur officiel de l'Hôtel Saint Eugène (minimum 8 caractères).</p>
+        </div>
+        <div class="form-grid">
+          <label>
+            <span data-i18n="username">Identifiant</span>
+            <input type="text" name="username" value="admin" required minlength="3" />
+          </label>
+          <label>
+            <span data-i18n="full_name">Nom complet</span>
+            <input type="text" name="full_name" value="Direction Générale — Hôtel Saint Eugène" required />
+          </label>
+          <label>
+            <span>Email</span>
+            <input type="email" name="email" value="general.manager@sainteugenehotel.com" required />
+          </label>
+          <label>
+            <span data-i18n="password">Mot de passe</span>
+            <input type="password" name="password" required minlength="8" placeholder="Min. 8 caractères" />
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="btn_confirm">Confirmer</button>
+      </form>
+
+      <!-- Standard Login Form -->
+      <form id="login-form" class="auth-form" autocomplete="off">
+        <h2 class="auth-heading" data-i18n="login_title">Authentification Sécurisée HSE ERP</h2>
+        <label>
+          <span data-i18n="username">Identifiant</span>
+          <input type="text" name="username" required autocomplete="username" placeholder="Identifiant utilisateur" />
+        </label>
+        <label>
+          <span data-i18n="password">Mot de passe</span>
+          <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="sign_in">Se connecter</button>
+      </form>
+
+      <footer class="auth-legal">
+        <strong>HOTEL SAINT EUGENE (SARL)</strong> — Capital : 70 000 000 DA<br />
+        04, Boulevard Omar LOUNAS, Bab El Oued, Alger | Tél : +213 (0) 770 05 95 43<br />
+        RC : 16/00-0990029B14 | NIF : 001416099002973 | NIS : 001416170291741 | AI : 16175066192
+      </footer>
+    </div>
+  </section>
+
+  <!-- Main ERP Shell -->
+  <div id="erp-shell" class="erp-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <img src="/assets/hotel_saint_eugene_logo.png" alt="Logo Hôtel Saint Eugène" class="sidebar-logo" />
+        <div class="sidebar-brand-text">
+          <strong>HSE ERP 2026</strong>
+          <span>Hôtel Saint Eugène 4★</span>
+        </div>
+      </div>
+
+      <nav id="main-nav" class="sidebar-nav" aria-label="Navigation principale">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">◈</span><span data-i18n="nav_dashboard">Tableau de Bord Direction</span>
+        </button>
+        <button type="button" class="nav-item" data-view="hotix">
+          <span class="nav-icon">⇄</span><span data-i18n="nav_hotix">Import Rapports Hotix HNG</span>
+        </button>
+        <button type="button" class="nav-item" data-view="cash">
+          <span class="nav-icon">▤</span><span data-i18n="nav_cash">Caisse Centrale &amp; Caissiers</span>
+        </button>
+        <button type="button" class="nav-item" data-view="invoices">
+          <span class="nav-icon"> receipt</span><span data-i18n="nav_invoices">Factures, Proforma &amp; OCR</span>
+        </button>
+        <button type="button" class="nav-item" data-view="expenses">
+          <span class="nav-icon">◧</span><span data-i18n="nav_expenses">Dépenses &amp; Catégories</span>
+        </button>
+        <button type="button" class="nav-item" data-view="banking">
+          <span class="nav-icon">🏛</span><span data-i18n="nav_banking">Banque CPA &amp; Rapprochement</span>
+        </button>
+        <button type="button" class="nav-item" data-view="cheques">
+          <span class="nav-icon">✉</span><span data-i18n="nav_cheques">Gestion des Chèques</span>
+        </button>
+        <button type="button" class="nav-item" data-view="bdl">
+          <span class="nav-icon">⚖</span><span data-i18n="nav_bdl">Emprunt BDL (Indépendant)</span>
+        </button>
+        <button type="button" class="nav-item" data-view="conventions">
+          <span class="nav-icon">🤝</span><span data-i18n="nav_conventions">Conventions &amp; Tarifs Hôtel</span>
+        </button>
+        <button type="button" class="nav-item" data-view="hr">
+          <span class="nav-icon">👥</span><span data-i18n="nav_hr">RH &amp; Paie Algérie (CNAS/IRG)</span>
+        </button>
+        <button type="button" class="nav-item" data-view="accounting">
+          <span class="nav-icon">📘</span><span data-i18n="nav_accounting">Comptabilité Générale SCF &amp; G50</span>
+        </button>
+        <button type="button" class="nav-item" data-view="security">
+          <span class="nav-icon">🛡</span><span data-i18n="nav_security">Utilisateurs, Audit &amp; Sauvegardes</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="small muted">CPA Bab El Oued (175)<br />RIB : 004 00175 4000261090 62</div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-start">
+          <button type="button" id="sidebar-toggle-btn" class="btn btn-sm" aria-label="Menu">☰</button>
+          <div>
+            <h2 id="view-title" class="topbar-title">Tableau de Bord Direction</h2>
+            <span id="hotel-meta-line" class="topbar-subtitle">HOTEL SAINT EUGENE (SARL) — Alger</span>
+          </div>
+        </div>
+
+        <div class="topbar-end">
+          <span id="today-badge" class="badge badge-gold"></span>
+          <div class="lang-group">
+            <button type="button" class="btn btn-sm lang-btn active" data-lang="fr">FR</button>
+            <button type="button" class="btn btn-sm lang-btn" data-lang="ar">عربي</button>
+            <button type="button" class="btn btn-sm lang-btn" data-lang="en">EN</button>
+          </div>
+          <button type="button" id="theme-toggle-btn" class="btn btn-sm" title="Clair / Sombre">◐</button>
+          <div class="user-pill">
+            <strong id="current-user-name">-</strong>
+            <span id="current-user-role" class="badge badge-navy">-</span>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-sm btn-danger" data-i18n="sign_out">Déconnexion</button>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container"></main>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/components/data_table.js"></script>
+  <script src="/js/views_operations.js"></script>
+  <script src="/js/views_finance_admin.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
